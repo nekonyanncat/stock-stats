@@ -55,6 +55,19 @@ td:first-child,th:first-child{text-align:left}
     <h2>前兆パターン検出</h2>
     <div id="prec"></div>
   </div>
+  <div class="card">
+    <h2>正答率（5営業日判定）</h2>
+    <p id="accsum" style="font-size:15px"></p>
+    <table id="acc"><thead><tr>
+      <th>指標</th><th>的中</th><th>外れ</th><th>正答率</th>
+    </tr></thead><tbody></tbody></table>
+  </div>
+  <div class="card">
+    <h2>予測と判定（新しい順）</h2>
+    <table id="preds"><thead><tr>
+      <th>日付</th><th>指標</th><th>方向</th><th>強さ</th><th>前兆</th><th>判定</th><th>実際の変動</th><th>結果</th>
+    </tr></thead><tbody></tbody></table>
+  </div>
 </div>
 
 <script>
@@ -124,6 +137,19 @@ function show() {
   }).join('');
   document.getElementById('prec').innerHTML = [...DATA.precursors].reverse().slice(0, 60)
     .map(p => `${p.date} ｜ ${p.name} ｜ ${p.pattern}（${p.side}）`).join('<br>') || 'なし';
+  const acc = DATA.accuracy || {};
+  let th = 0, tm = 0;
+  document.querySelector('#acc tbody').innerHTML = Object.keys(acc).sort().map(n => {
+    const s = acc[n]; th += s.hit; tm += s.miss;
+    return `<tr><td>${n}</td><td>${s.hit}</td><td>${s.miss}</td><td>${s.rate == null ? '-' : s.rate + '%'}</td></tr>`;
+  }).join('');
+  document.getElementById('accsum').textContent =
+    `全体: 的中 ${th} / 外れ ${tm} / 正答率 ${th + tm ? (100 * th / (th + tm)).toFixed(1) : '-'}%`;
+  const rc = r => r === '的中' ? 'up' : (r === '外れ' ? 'down' : '');
+  document.querySelector('#preds tbody').innerHTML = [...(DATA.predictions || [])].reverse().slice(0, 80)
+    .map(p => `<tr><td>${p.date}</td><td>${p.name}</td><td>${p.direction}</td><td>${p.strength}</td>` +
+      `<td>${p.precursor}</td><td style="text-align:left;font-size:11px">${p.verdict || '未判定'}</td>` +
+      `<td style="text-align:left;font-size:11px">${p.change || ''}</td><td class="${rc(p.result)}">${p.result || ''}</td></tr>`).join('');
   draw();
 }
 

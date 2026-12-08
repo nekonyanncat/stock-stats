@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>株の統計</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+body{font-family:sans-serif;background:#111;color:#eee;margin:0;padding:16px}
+h1{font-size:20px} h2{font-size:16px;color:#9cf;margin:24px 0 8px}
+#gate{max-width:360px;margin:15vh auto;text-align:center}
+#gate input{width:100%;padding:12px;font-size:16px;border-radius:8px;border:1px solid #555;background:#222;color:#eee;box-sizing:border-box}
+#gate button{margin-top:12px;width:100%;padding:12px;font-size:16px;border:0;border-radius:8px;background:#1d9bf0;color:#fff}
+#err{color:#f66;min-height:1.2em}
+select{background:#222;color:#eee;border:1px solid #555;border-radius:8px;padding:8px;font-size:15px;margin:4px 4px 4px 0}
+.card{background:#1a1a1a;border-radius:12px;padding:12px;margin:12px 0}
+canvas{max-height:320px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{border-bottom:1px solid #333;padding:5px 6px;text-align:right}
+td:first-child,th:first-child{text-align:left}
+.up{color:#f66}.down{color:#4da3ff}
+#prec{font-size:13px;line-height:1.7}
+</style>
+</head>
+<body>
+<div id="gate">
+  <h1>株の統計</h1>
+  <p>パスワードを入れてにゃ</p>
+  <input type="password" id="pw" autocomplete="current-password">
+  <button id="open">開く</button>
+  <p id="err"></p>
+</div>
+
+<div id="app" style="display:none">
+  <h1>株の統計 <span id="gen" style="font-size:12px;color:#888"></span></h1>
+  <div class="card">
+    <div>
+      <select id="indicator"></select>
+      <select id="metric">
+        <option value="close">終値</option>
+        <option value="ma25dev">MA25乖離率(%)</option>
+        <option value="rsi">RSI(14)</option>
+        <option value="bbpct">BB幅パーセンタイル</option>
+      </select>
+    </div>
+    <canvas id="chart"></canvas>
+  </div>
+  <div class="card">
+    <h2>最新スナップショット</h2>
+    <table id="latest"><thead><tr>
+      <th>指標</th><th>終値</th><th>前日比%</th><th>MA25乖離%</th><th>RSI</th>
+    </tr></thead><tbody></tbody></table>
+  </div>
+  <div class="card">
+    <h2>前兆パターン検出</h2>
+    <div id="prec"></div>
+  </div>
+</div>
+
+<script>
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+let DATA = null, chart = null;
+
+async function unlock() {
+  const pw = document.getElementById('pw').value;
+  const err = document.getElementById('err');
+  err.textContent = '';
+  try {
+    const enc = await (await fetch('data.enc.json')).json();
+    const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      {name: 'PBKDF2', salt: b64(enc.salt), iterations: 200000, hash: 'SHA-256'},
+      km, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(enc.iv)}, key, b64(enc.ct));
+    DATA = JSON.parse(new TextDecoder().decode(plain));
+    sessionStorage.setItem('stockpw', pw);
+    show();
+  } catch (e) {
+    err.textContent = 'パスワードが違うにゃ';
+  }
+}
+
+function metricSeries(name, metric) {
+  if (metric === 'close') {
+    const s = DATA.series[name];
+    return s ? {labels: s.dates, values: s.closes} : {labels: [], values: []};
+  }
+  const dates = Object.keys(DATA.snapshots).sort();
+  return {labels: dates, values: dates.map(d => {
+    const m = DATA.snapshots[d][name];
+    return m ? m[metric] : null;
+  })};
+}
+
+function draw() {
+  const name = document.getElementById('indicator').value;
+  const metric = document.getElementById('metric').value;
+  const {labels, values} = metricSeries(name, metric);
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('chart'), {
+    type: 'line',
+    data: {labels, datasets: [{label: name, data: values, borderColor: '#1d9bf0',
+      backgroundColor: 'rgba(29,155,240,.15)', fill: true, pointRadius: 0, tension: .2, spanGaps: true}]},
+    options: {responsive: true, scales: {x: {ticks: {color: '#aaa', maxTicksLimit: 8}},
+      y: {ticks: {color: '#aaa'}}}, plugins: {legend: {labels: {color: '#eee'}}}}
+  });
+}
+
+function show() {
+  document.getElementById('gate').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('gen').textContent = '更新: ' + (DATA.generated_at || '').slice(0, 10);
+  const sel = document.getElementById('indicator');
+  sel.innerHTML = Object.keys(DATA.series).sort()
+    .map(n => `<option>${n}</option>`).join('');
+  sel.onchange = draw;
+  document.getElementById('metric').onchange = draw;
+  const dates = Object.keys(DATA.snapshots).sort();
+  const latest = DATA.snapshots[dates[dates.length - 1]] || {};
+  document.querySelector('#latest tbody').innerHTML = Object.keys(latest).sort().map(n => {
+    const m = latest[n], cls = m.chg1 == null ? '' : (m.chg1 >= 0 ? 'up' : 'down');
+    const f = v => v == null ? '-' : v;
+    return `<tr><td>${n}</td><td>${f(m.close)}</td><td class="${cls}">${f(m.chg1)}</td><td>${f(m.ma25dev)}</td><td>${f(m.rsi)}</td></tr>`;
+  }).join('');
+  document.getElementById('prec').innerHTML = [...DATA.precursors].reverse().slice(0, 60)
+    .map(p => `${p.date} ｜ ${p.name} ｜ ${p.pattern}（${p.side}）`).join('<br>') || 'なし';
+  draw();
+}
+
+document.getElementById('open').addEventListener('click', unlock);
+document.getElementById('pw').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
+const saved = sessionStorage.getItem('stockpw');
+if (saved) { document.getElementById('pw').value = saved; unlock(); }
+</script>
+</body>
+</html>

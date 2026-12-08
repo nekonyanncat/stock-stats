@@ -158,6 +158,7 @@ a{color:var(--accent)}
   <section class="tab" id="tab-stats">
     <h2>全体の精度</h2>
     <div class="card" id="stats-overall"></div>
+    <div class="card" id="stats-caveats"></div>
     <div class="note">正答率は「方向が当たった割合」であり、収益性とは別です。試算損益は手数料・税を引くため、的中してもマイナスになることがあります。また同一指標の連続予測は判定期間が重なるため、サンプルは完全には独立していません。</div>
     <h2>正答率の推移(累積、判定順)</h2>
     <div class="card"><canvas id="acc-chart"></canvas>
@@ -417,6 +418,16 @@ function renderStats() {
     (o.wilson95 ? `<div>95%信頼区間(Wilson): ${o.wilson95.low}% 〜 ${o.wilson95.high}%(基準線 50%)</div>` : '') +
     `<div>様子見 ${o.watch} 件は対象外、未判定 ${o.pending} 件は分母に含まない。集計期間: ${DATA.predictions[0]?.date || ''} 〜 ${DATA.predictions[DATA.predictions.length - 1]?.date || ''}</div>` +
     (o.judged < 50 ? '<div class="note">判定済みサンプルがまだ少ないため、正答率は大きく変動し得ます。断定は避けてください。</div>' : '');
+  const share = o.total ? (100 * o.judged / o.total).toFixed(1) : '-';
+  document.getElementById('stats-caveats').innerHTML =
+    `<h3 style="margin-top:0">この数値の読み取り上の注意</h3>` +
+    `<div>判定が済んでいるのは全予測の ${share}%(判定済み ${o.judged} 件 / 全 ${o.total} 件)です。` +
+    `残りは未判定 ${o.pending} 件と、判定対象外の様子見 ${o.watch} 件です。` +
+    `現時点では、予測手法の性能を判断するには証拠が不十分です。</div>` +
+    `<div style="margin-top:6px">Wilson 信頼区間は、各予測の結果が互いに独立であることを前提にしています。` +
+    `しかし実際には、同じ指標への連日の予測や、5営業日・10営業日の判定期間の重なりがあるため、この前提は完全には成り立ちません。` +
+    `そのため表示している区間は目安であり、実際の不確かさはこれより大きい可能性があります。</div>` +
+    `<div style="margin-top:6px">また、正答率は方向の的中割合にすぎず、収益性(試算損益)とは別の指標です。</div>`;
   const rows = Object.entries(DATA.accuracy)
     .map(([n, s]) => ({n, s, judged: s.hit + s.miss}))
     .sort((a, b) => (b.s.rate ?? -1) - (a.s.rate ?? -1));

@@ -356,15 +356,26 @@ function renderPrecursors() {
   }
   document.querySelector('#prec-patterns tbody').innerHTML = Object.entries(kinds).map(([k, s]) => {
     const j = s.hit + s.miss;
-    return `<tr><td>${k}</td><td>${s.count}</td><td>${s.hit}</td><td>${s.miss}</td><td>${j ? (100 * s.hit / j).toFixed(1) + '%(判定済み' + j + '件)' : '未検証'}</td></tr>`;
+    let rate = '未検証';
+    if (j) rate = (100 * s.hit / j).toFixed(1) + '%(判定済み' + j + '件)';
+    else {
+      const dues = DATA.precursors.filter(p => patternKind(p.pattern) === k && p.verify_due).map(p => p.verify_due).sort();
+      if (dues.length) rate = `未検証(結果は ${dues[0]} 頃から順次)`;
+    }
+    return `<tr><td>${k}</td><td>${s.count}</td><td>${s.hit}</td><td>${s.miss}</td><td>${rate}</td></tr>`;
   }).join('');
   const draw = () => {
     const side = document.getElementById('prec-side').value;
     const rows = [...DATA.precursors].reverse().filter(p => !side || p.side === side);
-    document.querySelector('#prec-table tbody').innerHTML = rows.map(p =>
-      `<tr><td>${p.date}</td><td>${p.name}</td><td style="text-align:left">${p.pattern}</td><td>${p.side}</td>` +
-      `<td>${p.related_direction || '未収集'}</td><td>${p.related_result ? badge(p.related_result) : '<span class="badge b-none">未検証</span>'}</td>` +
-      `<td>${p.change5 == null ? '未収集' : p.change5 + '%'}</td></tr>`).join('');
+    document.querySelector('#prec-table tbody').innerHTML = rows.map(p => {
+      const verdict = p.related_result ? badge(p.related_result)
+        : `<span class="badge b-none">未検証</span>` + (p.verify_due ? `<div class="small">結果は ${p.verify_due} 頃</div>` : '');
+      const chg = p.change5 == null
+        ? '未収集' + (p.change5_due ? `<div class="small">${p.change5_due} 頃に算出可能</div>` : '')
+        : p.change5 + '%';
+      return `<tr><td>${p.date}</td><td>${p.name}</td><td style="text-align:left">${p.pattern}</td><td>${p.side}</td>` +
+        `<td>${p.related_direction || '未収集'}</td><td>${verdict}</td><td>${chg}</td></tr>`;
+    }).join('');
   };
   document.getElementById('prec-side').onchange = draw;
   draw();
@@ -383,7 +394,7 @@ function renderPredictions() {
     document.querySelector('#pred-table tbody').innerHTML = rows.slice(0, 150).map(p =>
       `<tr><td>${p.date}</td><td>${p.name}</td><td>${p.direction}</td><td>${p.strength}</td>` +
       `<td style="text-align:left">${p.precursor}${p.precursor_detail && p.precursor_detail !== '—' ? ': ' + p.precursor_detail : ''}</td>` +
-      `<td>${badge(p.verdict5 || p.result)}</td><td>${badge(p.verdict10)}</td>` +
+      `<td>${badge(p.verdict5 || p.result)}${!p.result && p.due5 ? `<div class="small">${p.due5} 頃</div>` : ''}</td><td>${badge(p.verdict10)}</td>` +
       `<td style="text-align:left">${p.change || ''}</td><td>${p.pnl || ''}</td></tr>`).join('') ||
       '<tr><td colspan="9" style="text-align:left">該当なし</td></tr>';
     document.getElementById('pred-count').textContent = `該当 ${rows.length} 件(表示は最大150件)`;

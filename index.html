@@ -11,7 +11,7 @@
 --accent:#3b9fd9;--up:#e5534b;--down:#4a90d9;--warn:#d9a441}
 *{box-sizing:border-box}
 body{font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:var(--bg);color:var(--txt);margin:0;font-size:14px;line-height:1.6}
-header{position:sticky;top:0;background:rgba(15,17,21,.95);padding:10px 16px;border-bottom:1px solid var(--line);z-index:20;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+header{position:sticky;top:0;background:#0f1115;padding:10px 16px;border-bottom:1px solid var(--line);z-index:20;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 header h1{font-size:17px;margin:0}
 header .meta{font-size:12px;color:var(--sub)}
 main{max-width:1020px;margin:0 auto;padding:14px 16px 40px}
@@ -37,6 +37,10 @@ table{border-collapse:collapse;width:100%;font-size:13px;min-width:480px}
 th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right;white-space:nowrap}
 th{color:var(--sub);font-weight:normal;background:var(--card)}
 td:first-child,th:first-child{text-align:left}
+.tbl td:first-child,.tbl th:first-child{position:sticky;left:0;background:var(--card);z-index:1;box-shadow:1px 0 0 var(--line)}
+.wrap{white-space:normal;min-width:150px;text-align:left;word-break:break-word}
+.date-name{white-space:nowrap;line-height:1.35}
+.date-name .d{font-size:11px;color:var(--sub)}
 .up{color:var(--up)}.down{color:var(--down)}
 .badge{display:inline-block;border-radius:3px;padding:0 8px;font-size:12px;border:1px solid var(--line)}
 .b-hit{color:var(--up);border-color:var(--up)}
@@ -133,7 +137,7 @@ a{color:var(--accent)}
       <select id="prec-side"><option value="">両側</option><option value="上昇側">上昇側</option><option value="下降側">下降側</option></select>
     </div>
     <div class="card tbl"><table id="prec-table"><thead><tr>
-      <th>検出日</th><th>指標</th><th>パターン</th><th>側</th><th>関連する予測</th><th>その判定</th><th>検出後5日の変動</th>
+      <th>検出日・指標</th><th>パターン</th><th>側</th><th>関連する予測</th><th>その判定</th><th>検出後5日の変動</th>
     </tr></thead><tbody></tbody></table></div>
   </section>
 
@@ -146,7 +150,7 @@ a{color:var(--accent)}
       <select id="pred-res"><option value="">すべての結果</option><option value="的中">的中(5営業日)</option><option value="外れ">外れ(5営業日)</option><option value="対象外">対象外(様子見)</option><option value="未判定">未判定</option></select>
     </div>
     <div class="card tbl"><table id="pred-table"><thead><tr>
-      <th>日付</th><th>指標</th><th>方向</th><th>強さ</th><th>前兆・根拠</th><th>5営業日</th><th>10営業日</th><th>実際の変動</th><th>試算損益</th>
+      <th>日付・指標</th><th>方向</th><th>強さ</th><th>前兆・根拠</th><th>5営業日</th><th>10営業日</th><th>実際の変動</th><th>試算損益</th>
     </tr></thead><tbody></tbody></table></div>
     <p class="small" id="pred-count"></p>
   </section>
@@ -373,7 +377,7 @@ function renderPrecursors() {
       const chg = p.change5 == null
         ? '未収集' + (p.change5_due ? `<div class="small">${p.change5_due} 頃に算出可能</div>` : '')
         : p.change5 + '%';
-      return `<tr><td>${p.date}</td><td>${p.name}</td><td style="text-align:left">${p.pattern}</td><td>${p.side}</td>` +
+      return `<tr><td class="date-name"><div class="d">${p.date}</div><div>${p.name}</div></td><td class="wrap">${p.pattern}</td><td>${p.side}</td>` +
         `<td>${p.related_direction || '未収集'}</td><td>${verdict}</td><td>${chg}</td></tr>`;
     }).join('');
   };
@@ -392,11 +396,11 @@ function renderPredictions() {
     if (r === '未判定') rows = rows.filter(p => !p.result);
     else if (r) rows = rows.filter(p => p.result === r);
     document.querySelector('#pred-table tbody').innerHTML = rows.slice(0, 150).map(p =>
-      `<tr><td>${p.date}</td><td>${p.name}</td><td>${p.direction}</td><td>${p.strength}</td>` +
-      `<td style="text-align:left">${p.precursor}${p.precursor_detail && p.precursor_detail !== '—' ? ': ' + p.precursor_detail : ''}</td>` +
+      `<tr><td class="date-name"><div class="d">${p.date}</div><div>${p.name}</div></td><td>${p.direction}</td><td>${p.strength}</td>` +
+      `<td class="wrap">${p.precursor}${p.precursor_detail && p.precursor_detail !== '—' ? ': ' + p.precursor_detail : ''}</td>` +
       `<td>${badge(p.verdict5 || p.result)}${!p.result && p.due5 ? `<div class="small">${p.due5} 頃</div>` : ''}</td><td>${badge(p.verdict10)}</td>` +
-      `<td style="text-align:left">${p.change || ''}</td><td>${p.pnl || ''}</td></tr>`).join('') ||
-      '<tr><td colspan="9" style="text-align:left">該当なし</td></tr>';
+      `<td class="wrap">${p.change || ''}</td><td>${p.pnl || ''}</td></tr>`).join('') ||
+      '<tr><td colspan="8" style="text-align:left">該当なし</td></tr>';
     document.getElementById('pred-count').textContent = `該当 ${rows.length} 件(表示は最大150件)`;
   };
   ind.onchange = draw;

@@ -5,131 +5,180 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>株の統計</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
 <style>
-:root{--bg:#0f1115;--card:#1a1d24;--line:#2c303a;--txt:#eee;--sub:#9aa3b2;
---accent:#1d9bf0;--up:#ff6b6b;--down:#4da3ff;--hit:#ff6b6b;--miss:#4da3ff}
+:root{--bg:#0f1115;--card:#171a21;--line:#2a2e38;--txt:#e8eaee;--sub:#9aa3b2;
+--accent:#3b9fd9;--up:#e5534b;--down:#4a90d9;--warn:#d9a441}
 *{box-sizing:border-box}
-body{font-family:sans-serif;background:var(--bg);color:var(--txt);margin:0}
-header{position:sticky;top:0;background:rgba(15,17,21,.92);backdrop-filter:blur(6px);
-padding:10px 16px;border-bottom:1px solid var(--line);z-index:10;
-display:flex;justify-content:space-between;align-items:baseline}
-header h1{font-size:18px;margin:0}
-header span{font-size:12px;color:var(--sub)}
-main{max-width:960px;margin:0 auto;padding:16px}
-nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-nav a{color:var(--sub);text-decoration:none;font-size:13px;border:1px solid var(--line);
-border-radius:999px;padding:5px 12px}
-nav a:active,nav a:hover{color:var(--txt);border-color:var(--accent)}
+body{font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:var(--bg);color:var(--txt);margin:0;font-size:14px;line-height:1.6}
+header{position:sticky;top:0;background:rgba(15,17,21,.95);padding:10px 16px;border-bottom:1px solid var(--line);z-index:20;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .meta{font-size:12px;color:var(--sub)}
+main{max-width:1020px;margin:0 auto;padding:14px 16px 40px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--sub);font-size:14px;padding:8px 12px;cursor:pointer}
+.tabs button.on{color:var(--txt);border-bottom-color:var(--accent);font-weight:bold}
+section.tab{display:none} section.tab.on{display:block}
 #gate{max-width:360px;margin:15vh auto;text-align:center;padding:0 16px}
-#gate input{width:100%;padding:12px;font-size:16px;border-radius:8px;border:1px solid #555;background:#222;color:#eee}
-#gate button{margin-top:12px;width:100%;padding:12px;font-size:16px;border:0;border-radius:8px;background:var(--accent);color:#fff}
+#gate input{width:100%;padding:12px;font-size:16px;border-radius:6px;border:1px solid #555;background:#222;color:#eee}
+#gate button{margin-top:12px;width:100%;padding:12px;font-size:16px;border:0;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer}
 #err{color:var(--up);min-height:1.2em}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-.stat .k{font-size:12px;color:var(--sub)}
-.stat .v{font-size:22px;font-weight:bold;margin-top:4px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
-.card h2{font-size:16px;margin:0 0 10px;color:#cfe8ff}
-select{background:#22262f;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:15px;margin:0 6px 8px 0;max-width:100%}
-canvas{max-height:340px}
+h2{font-size:15px;margin:20px 0 8px;padding-left:8px;border-left:3px solid var(--accent)}
+h2:first-child{margin-top:4px}
+h3{font-size:13px;color:var(--sub);margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+.kpi .k{font-size:12px;color:var(--sub)}
+.kpi .v{font-size:21px;font-weight:bold;margin-top:2px}
+.kpi .n{font-size:11px;color:var(--sub)}
 .tbl{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px;min-width:520px}
-th,td{border-bottom:1px solid var(--line);padding:6px;text-align:right;white-space:nowrap}
-th{color:var(--sub);font-weight:normal;position:sticky;top:0;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:480px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right;white-space:nowrap}
+th{color:var(--sub);font-weight:normal;background:var(--card)}
 td:first-child,th:first-child{text-align:left}
 .up{color:var(--up)}.down{color:var(--down)}
-.badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px}
-.b-hit{background:rgba(255,107,107,.18);color:var(--hit)}
-.b-miss{background:rgba(77,163,255,.18);color:var(--miss)}
-.b-skip{background:rgba(255,255,255,.1);color:var(--sub)}
-.b-none{background:rgba(255,255,255,.06);color:var(--sub)}
-.ratebar{height:6px;background:#333;border-radius:3px;overflow:hidden;min-width:70px}
-.ratebar i{display:block;height:100%;background:var(--accent)}
-#prec{font-size:13px;line-height:1.8}
-.small{font-size:11px;color:var(--sub)}
+.badge{display:inline-block;border-radius:3px;padding:0 8px;font-size:12px;border:1px solid var(--line)}
+.b-hit{color:var(--up);border-color:var(--up)}
+.b-miss{color:var(--down);border-color:var(--down)}
+.b-none{color:var(--sub)}
+select,input[type=text]{background:#22262f;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px;font-size:14px;margin:0 6px 8px 0;max-width:100%}
+canvas{max-height:330px}
+.small{font-size:12px;color:var(--sub)}
+.note{font-size:12px;color:var(--sub);border-left:3px solid var(--warn);padding:4px 10px;margin:10px 0}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;background:var(--card)}
+summary{cursor:pointer;font-size:14px}
+details p{font-size:13px;color:#c9ced8}
+.flow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;margin:8px 0}
+.flow b{background:#22262f;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-weight:normal}
+.flow span{color:var(--sub)}
+.cat{font-size:12px;color:var(--sub);margin:10px 0 2px}
+a{color:var(--accent)}
+.heat td{text-align:center}
 </style>
 </head>
 <body>
 <div id="gate">
   <h1>株の統計</h1>
-  <p>パスワードを入れてにゃ</p>
+  <p>24指標の予測・前兆・判定を集計した統計サイトです。パスワードを入力してください。</p>
   <input type="password" id="pw" autocomplete="current-password">
   <button id="open">開く</button>
   <p id="err"></p>
 </div>
 
 <div id="app" style="display:none">
-<header><h1>株の統計</h1><span id="gen"></span></header>
+<header><h1>株の統計</h1><span class="meta" id="gen"></span></header>
 <main>
-  <nav>
-    <a href="#sec-chart">グラフ</a><a href="#sec-latest">最新値</a>
-    <a href="#sec-acc">正答率</a><a href="#sec-preds">予測と判定</a><a href="#sec-prec">前兆</a>
-  </nav>
-
-  <div class="stats">
-    <div class="stat"><div class="k">全体の正答率（5営業日判定）</div><div class="v" id="st-rate">-</div></div>
-    <div class="stat"><div class="k">判定済み</div><div class="v" id="st-judged">-</div></div>
-    <div class="stat"><div class="k">予測の総数</div><div class="v" id="st-preds">-</div></div>
-    <div class="stat"><div class="k">直近の前兆検出</div><div class="v" id="st-prec">-</div></div>
+  <div class="tabs" id="tabs">
+    <button data-t="overview" class="on">概要</button>
+    <button data-t="indicators">指標分析</button>
+    <button data-t="precursors">前兆分析</button>
+    <button data-t="predictions">予測・判定</button>
+    <button data-t="stats">統計・精度</button>
   </div>
 
-  <div class="card" id="sec-chart">
-    <h2>指標グラフ</h2>
+  <section class="tab on" id="tab-overview">
+    <div class="kpis">
+      <div class="kpi"><div class="k">全体の正答率(5営業日判定)</div><div class="v" id="k-rate">-</div><div class="n" id="k-rate-n"></div></div>
+      <div class="kpi"><div class="k">判定済み / 未判定</div><div class="v" id="k-judged">-</div><div class="n" id="k-judged-n"></div></div>
+      <div class="kpi"><div class="k">最新日の上昇 / 下降 指標数</div><div class="v" id="k-updown">-</div><div class="n" id="k-updown-n"></div></div>
+      <div class="kpi"><div class="k">直近の前兆検出</div><div class="v" id="k-prec">-</div><div class="n" id="k-prec-n"></div></div>
+    </div>
+    <div class="note" id="data-status"></div>
+    <h2>注目すべき変化(最新スナップショット)</h2>
+    <div class="card" id="focus"></div>
+    <h2>最新の前兆検出</h2>
+    <div class="card"><div id="ov-prec" class="small" style="font-size:13px;color:var(--txt)"></div></div>
+    <h2>最新の予測</h2>
+    <div class="card tbl"><table id="ov-preds"><thead><tr>
+      <th>日付</th><th>指標</th><th>方向</th><th>強さ</th><th>前兆</th><th>予測時点の値</th>
+    </tr></thead><tbody></tbody></table></div>
+    <h2>指標の状態(最新日)</h2>
+    <div class="card tbl"><table id="ov-latest"><thead><tr>
+      <th>指標</th><th>分類</th><th>終値</th><th>前日比%</th><th>MA25乖離%</th><th>RSI</th><th>状態</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="tab" id="tab-indicators">
     <div>
-      <select id="indicator"></select>
-      <select id="metric">
+      <select id="ind-select"></select>
+      <select id="ind-metric">
         <option value="close">終値</option>
         <option value="ma25dev">MA25乖離率(%)</option>
         <option value="rsi">RSI(14)</option>
         <option value="bbpct">BB幅パーセンタイル</option>
       </select>
     </div>
-    <canvas id="chart"></canvas>
-    <p class="small">終値は約130日分。MA25乖離・RSI・BB幅は日次スナップショットのある日だけ表示。</p>
-  </div>
-
-  <div class="card" id="sec-latest">
-    <h2>最新スナップショット <span class="small" id="latest-date"></span></h2>
-    <div class="tbl"><table id="latest"><thead><tr>
-      <th>指標</th><th>終値</th><th>前日比%</th><th>MA25乖離%</th><th>RSI</th><th>BB幅pct</th>
-    </tr></thead><tbody></tbody></table></div>
-  </div>
-
-  <div class="card" id="sec-acc">
-    <h2>正答率（5営業日判定）</h2>
-    <div class="tbl"><table id="acc"><thead><tr>
-      <th>指標</th><th>的中</th><th>外れ</th><th>正答率</th><th></th>
-    </tr></thead><tbody></tbody></table></div>
-  </div>
-
-  <div class="card" id="sec-preds">
-    <h2>予測と判定（新しい順）</h2>
-    <div>
-      <select id="pred-filter">
-        <option value="">すべての指標</option>
-      </select>
-      <select id="pred-result">
-        <option value="">すべての結果</option>
-        <option value="的中">的中のみ</option>
-        <option value="外れ">外れのみ</option>
-        <option value="未判定">未判定のみ</option>
-      </select>
+    <div class="kpis" id="ind-kpis"></div>
+    <div class="card">
+      <canvas id="ind-chart"></canvas>
+      <p class="small">終値グラフの縦線は前兆検出日(赤=上昇側、青=下降側)。終値系列は取得済み範囲のみ表示し、範囲外は未収集です。</p>
     </div>
-    <div class="tbl"><table id="preds"><thead><tr>
-      <th>日付</th><th>指標</th><th>方向</th><th>強さ</th><th>前兆</th><th>結果</th><th>実際の変動</th><th>判定メモ</th>
+    <h2>この指標の前兆検出履歴</h2>
+    <div class="card"><div id="ind-prec"></div></div>
+    <h2>この指標の予測と判定</h2>
+    <div class="card tbl"><table id="ind-preds"><thead><tr>
+      <th>日付</th><th>方向</th><th>強さ</th><th>前兆</th><th>5営業日</th><th>10営業日</th><th>実際の変動</th>
     </tr></thead><tbody></tbody></table></div>
-  </div>
+  </section>
 
-  <div class="card" id="sec-prec">
-    <h2>前兆パターン検出</h2>
-    <div id="prec"></div>
-  </div>
+  <section class="tab" id="tab-precursors">
+    <p class="small">前兆は「変動の可能性が高まっている兆候」であり、将来の変動を確定させるものではありません。検出後の変動は、終値系列の範囲内でのみ算出しています(範囲外は未収集)。</p>
+    <h2>パターン別の発生状況</h2>
+    <div class="card tbl"><table id="prec-patterns"><thead><tr>
+      <th>パターン種別</th><th>発生件数</th><th>関連予測の的中</th><th>外れ</th><th>正答率</th>
+    </tr></thead><tbody></tbody></table></div>
+    <h2>検出記録</h2>
+    <div>
+      <select id="prec-side"><option value="">両側</option><option value="上昇側">上昇側</option><option value="下降側">下降側</option></select>
+    </div>
+    <div class="card tbl"><table id="prec-table"><thead><tr>
+      <th>検出日</th><th>指標</th><th>パターン</th><th>側</th><th>関連する予測</th><th>その判定</th><th>検出後5日の変動</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="tab" id="tab-predictions">
+    <div class="flow"><b>前兆・根拠</b><span>→</span><b>予測(方向・強さ)</b><span>→</span><b>実際の変動</b><span>→</span><b>判定(5営業日 / 10営業日)</b></div>
+    <p class="small">様子見は判定対象外で、正答率の分母に入りません。未判定は「まだ判定日が来ていない」もので、外れとは別です。</p>
+    <div>
+      <select id="pred-ind"><option value="">すべての指標</option></select>
+      <select id="pred-dir"><option value="">すべての方向</option><option>上昇</option><option>下降</option><option>様子見</option></select>
+      <select id="pred-res"><option value="">すべての結果</option><option value="的中">的中(5営業日)</option><option value="外れ">外れ(5営業日)</option><option value="対象外">対象外(様子見)</option><option value="未判定">未判定</option></select>
+    </div>
+    <div class="card tbl"><table id="pred-table"><thead><tr>
+      <th>日付</th><th>指標</th><th>方向</th><th>強さ</th><th>前兆・根拠</th><th>5営業日</th><th>10営業日</th><th>実際の変動</th><th>試算損益</th>
+    </tr></thead><tbody></tbody></table></div>
+    <p class="small" id="pred-count"></p>
+  </section>
+
+  <section class="tab" id="tab-stats">
+    <h2>全体の精度</h2>
+    <div class="card" id="stats-overall"></div>
+    <div class="note">正答率は「方向が当たった割合」であり、収益性とは別です。試算損益は手数料・税を引くため、的中してもマイナスになることがあります。また同一指標の連続予測は判定期間が重なるため、サンプルは完全には独立していません。</div>
+    <h2>正答率の推移(累積、判定順)</h2>
+    <div class="card"><canvas id="acc-chart"></canvas>
+    <p class="small">判定が確定した予測を日付順に累積した正答率です。初期はサンプルが少なく大きく振れます。</p></div>
+    <h2>指標別の正答率(5営業日判定)</h2>
+    <div class="card tbl"><table id="acc-table"><thead><tr>
+      <th>指標</th><th>的中</th><th>外れ</th><th>判定済み</th><th>正答率</th>
+    </tr></thead><tbody></tbody></table></div>
+    <h2>方向別・前兆有無別の正答率</h2>
+    <div class="card tbl"><table id="acc-groups"><thead><tr>
+      <th>区分</th><th>的中</th><th>外れ</th><th>判定済み</th><th>正答率</th>
+    </tr></thead><tbody></tbody></table></div>
+    <h2>用語集</h2>
+    <details><summary>MA25乖離率</summary><p>終値が25日移動平均から何%離れているか。大きくマイナスだと「下がりすぎ」、大きくプラスだと「上がりすぎ」の目安として使います。このサイトでは絶対値5%以上を前兆パターンの1つとして検出しています。平均への回帰を保証するものではありません。</p></details>
+    <details><summary>RSI(14)</summary><p>過去14日間の値上がり幅と値下がり幅の比率から計算する0〜100の指標。一般に70以上は買われすぎ、30以下は売られすぎと解釈されます。</p></details>
+    <details><summary>BB幅パーセンタイル</summary><p>ボリンジャーバンドの幅が、過去120日の中でどれくらい狭いかを示す百分位。低い(例:20以下)と値動きが圧縮された「スクイーズ」状態で、その後の大きな変動の前兆として扱います。方向までは示しません。</p></details>
+    <details><summary>前兆パターン</summary><p>このサイトでは、MA25乖離の上振れ/下振れ、RSI買われすぎ、BBスクイーズの3種を指します。検出は機械的な条件判定であり、将来の変動を約束するものではありません。</p></details>
+    <details><summary>正答率と信頼区間</summary><p>正答率は 的中 ÷ (的中 + 外れ) で、様子見(対象外)と未判定は含みません。95%信頼区間は Wilson スコア区間で、「サンプル数を考えると真の正答率はこの範囲にある可能性が高い」という幅です。サンプルが少ないうちは区間が広く、数値の断定はできません。ランダムな方向当て(基準線)は50%です。</p></details>
+  </section>
 </main>
 </div>
 
 <script>
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-let DATA = null, chart = null;
+let DATA = null, indChart = null, accChart = null;
 
 async function unlock() {
   const pw = document.getElementById('pw').value;
@@ -146,8 +195,84 @@ async function unlock() {
     sessionStorage.setItem('stockpw', pw);
     show();
   } catch (e) {
-    err.textContent = 'パスワードが違うにゃ';
+    err.textContent = 'パスワードが違うか、データの復号に失敗しました。';
   }
+}
+
+const F = v => v == null ? '-' : v;
+const badge = r => r === '的中' ? '<span class="badge b-hit">的中</span>'
+  : r === '外れ' ? '<span class="badge b-miss">外れ</span>'
+  : r === '対象外' ? '<span class="badge b-none">対象外</span>'
+  : '<span class="badge b-none">未判定</span>';
+const catOf = n => { for (const [c, ns] of Object.entries(DATA.categories)) if (ns.includes(n)) return c; return ''; };
+const snapDates = () => Object.keys(DATA.snapshots).sort();
+const latestSnap = () => { const d = snapDates(); return {date: d[d.length - 1], data: DATA.snapshots[d[d.length - 1]] || {}}; };
+
+function show() {
+  document.getElementById('gate').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('gen').textContent = '最終更新 ' + (DATA.generated_at || '').replace('T', ' ').slice(0, 16);
+  document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.t));
+  }));
+  renderOverview(); renderIndicators(); renderPrecursors(); renderPredictions(); renderStats();
+}
+
+function renderOverview() {
+  const o = DATA.stats.overall;
+  document.getElementById('k-rate').textContent = o.rate == null ? '-' : o.rate + '%';
+  document.getElementById('k-rate-n').textContent =
+    `判定済み ${o.judged}件(的中${o.hit}・外れ${o.miss})` +
+    (o.wilson95 ? ` / 95%信頼区間 ${o.wilson95.low}〜${o.wilson95.high}%` : '');
+  document.getElementById('k-judged').textContent = `${o.judged} / ${o.pending}`;
+  document.getElementById('k-judged-n').textContent = `予測総数 ${o.total}件、うち様子見 ${o.watch}件は判定対象外`;
+  const {date, data} = latestSnap();
+  let up = 0, down = 0;
+  for (const m of Object.values(data)) { if (m.chg1 > 0) up++; else if (m.chg1 < 0) down++; }
+  document.getElementById('k-updown').textContent = `${up} / ${down}`;
+  document.getElementById('k-updown-n').textContent = `${date} 時点、取得できた ${Object.keys(data).length} 指標中`;
+  const prec = [...DATA.precursors].reverse();
+  const lp = prec.length ? prec[0].date : null;
+  document.getElementById('k-prec').textContent = lp ? prec.filter(p => p.date === lp).length + '件' : '-';
+  document.getElementById('k-prec-n').textContent = lp ? lp + ' 検出分' : '';
+
+  const allNames = new Set([...Object.keys(DATA.series), ...Object.keys(DATA.accuracy)]);
+  const missing = [...allNames].filter(n => !(n in data));
+  document.getElementById('data-status').textContent =
+    `データ取得状況: 最新スナップショットは ${date}。この日に取得できなかった指標: ` +
+    (missing.length ? missing.join('、') + '(未取得。値の補完はしていません)' : 'なし') +
+    `。終値系列は ${Object.keys(DATA.series).length} 指標分を収録。`;
+
+  const focus = Object.entries(data)
+    .map(([n, m]) => ({n, m, score: Math.abs(m.chg1 || 0) + Math.abs(m.ma25dev || 0) / 2}))
+    .sort((a, b) => b.score - a.score).slice(0, 5);
+  document.getElementById('focus').innerHTML = focus.map(({n, m}) => {
+    const cls = m.chg1 >= 0 ? 'up' : 'down';
+    const state = [];
+    if (m.ma25dev != null && Math.abs(m.ma25dev) >= 5) state.push(`MA25乖離 ${m.ma25dev}%`);
+    if (m.rsi != null && m.rsi >= 70) state.push(`RSI ${m.rsi}(買われすぎ圏)`);
+    if (m.bbpct != null && m.bbpct <= 20) state.push(`BB幅pct ${m.bbpct}(スクイーズ圏)`);
+    return `<div>${n}: 前日比 <span class="${cls}">${F(m.chg1)}%</span>` +
+      (state.length ? ' / ' + state.join(' / ') : ' / 際立った兆候なし') + '</div>';
+  }).join('');
+
+  document.getElementById('ov-prec').innerHTML = prec.slice(0, 8)
+    .map(p => `${p.date} ｜ ${p.name} ｜ ${p.pattern}(${p.side})`).join('<br>') || 'なし';
+
+  const preds = [...DATA.predictions].reverse();
+  const latestDate = preds.length ? preds[0].date : null;
+  document.querySelector('#ov-preds tbody').innerHTML = preds.filter(p => p.date === latestDate)
+    .map(p => `<tr><td>${p.date}</td><td>${p.name}</td><td>${p.direction}</td><td>${p.strength}</td><td>${p.precursor}</td><td style="text-align:left">${p.value}</td></tr>`).join('');
+
+  document.querySelector('#ov-latest tbody').innerHTML = Object.keys(data).sort().map(n => {
+    const m = data[n], cls = m.chg1 == null ? '' : (m.chg1 >= 0 ? 'up' : 'down');
+    const state = [];
+    if (m.ma25dev != null && Math.abs(m.ma25dev) >= 5) state.push('乖離大');
+    if (m.rsi != null && m.rsi >= 70) state.push('RSI高');
+    if (m.bbpct != null && m.bbpct <= 20) state.push('スクイーズ');
+    return `<tr><td>${n}</td><td>${catOf(n)}</td><td>${F(m.close)}</td><td class="${cls}">${F(m.chg1)}</td><td>${F(m.ma25dev)}</td><td>${F(m.rsi)}</td><td style="text-align:left">${state.join('・') || '-'}</td></tr>`;
+  }).join('');
 }
 
 function metricSeries(name, metric) {
@@ -155,101 +280,149 @@ function metricSeries(name, metric) {
     const s = DATA.series[name];
     return s ? {labels: s.dates, values: s.closes} : {labels: [], values: []};
   }
-  const dates = Object.keys(DATA.snapshots).sort();
-  return {labels: dates, values: dates.map(d => {
-    const m = DATA.snapshots[d][name];
-    return m ? m[metric] : null;
-  })};
+  const dates = snapDates();
+  return {labels: dates, values: dates.map(d => { const m = DATA.snapshots[d][name]; return m ? m[metric] : null; })};
 }
 
-function draw() {
-  const name = document.getElementById('indicator').value;
-  const metric = document.getElementById('metric').value;
+function renderIndicators() {
+  const sel = document.getElementById('ind-select');
+  const names = [...new Set([...Object.keys(DATA.series), ...Object.keys(DATA.snapshots[snapDates().pop()] || {})])].sort();
+  sel.innerHTML = names.map(n => `<option>${n}</option>`).join('');
+  sel.onchange = drawIndicator;
+  document.getElementById('ind-metric').onchange = drawIndicator;
+  drawIndicator();
+}
+
+function drawIndicator() {
+  const name = document.getElementById('ind-select').value;
+  const metric = document.getElementById('ind-metric').value;
+  const {data} = latestSnap();
+  const m = data[name] || {};
+  const acc = DATA.accuracy[name] || {hit: 0, miss: 0, rate: null};
+  const judged = (acc.hit || 0) + (acc.miss || 0);
+  document.getElementById('ind-kpis').innerHTML = [
+    ['分類', catOf(name) || '未分類', ''],
+    ['現在値(最新スナップショット)', F(m.close), `前日比 ${F(m.chg1)}%`],
+    ['MA25乖離 / RSI / BB幅pct', `${F(m.ma25dev)}% / ${F(m.rsi)} / ${F(m.bbpct)}`, ''],
+    ['この指標の正答率', acc.rate == null ? '判定済みなし' : acc.rate + '%', `的中${acc.hit}・外れ${acc.miss}(判定済み${judged}件)`],
+  ].map(([k, v, n]) => `<div class="kpi"><div class="k">${k}</div><div class="v" style="font-size:17px">${v}</div><div class="n">${n}</div></div>`).join('');
+
   const {labels, values} = metricSeries(name, metric);
-  if (chart) chart.destroy();
-  chart = new Chart(document.getElementById('chart'), {
+  const ann = {};
+  if (metric === 'close') {
+    DATA.precursors.filter(p => p.name === name).forEach((p, i) => {
+      ann['p' + i] = {type: 'line', xMin: p.date, xMax: p.date,
+        borderColor: p.side === '上昇側' ? 'rgba(229,83,75,.7)' : 'rgba(74,144,217,.7)',
+        borderWidth: 1, label: {display: false}};
+    });
+  }
+  if (indChart) indChart.destroy();
+  indChart = new Chart(document.getElementById('ind-chart'), {
     type: 'line',
-    data: {labels, datasets: [{label: name, data: values, borderColor: '#1d9bf0',
-      backgroundColor: 'rgba(29,155,240,.15)', fill: true, pointRadius: 0, tension: .2, spanGaps: true}]},
+    data: {labels, datasets: [{label: name + ' ' + metric, data: values, borderColor: '#3b9fd9',
+      backgroundColor: 'rgba(59,159,217,.12)', fill: true, pointRadius: 0, tension: .2, spanGaps: true}]},
     options: {responsive: true, interaction: {mode: 'index', intersect: false},
       scales: {x: {ticks: {color: '#9aa3b2', maxTicksLimit: 8}, grid: {color: '#22262f'}},
-        y: {ticks: {color: '#9aa3b2'}, grid: {color: '#22262f'}}},
+        y: {ticks: {color: '#9aa3b2'}, grid: {color: '#22262f'}, title: {display: true, text: metric === 'close' ? '終値' : metric, color: '#9aa3b2'}}},
+      plugins: {legend: {labels: {color: '#eee'}}, annotation: {annotations: ann}}}
+  });
+
+  const prec = DATA.precursors.filter(p => p.name === name).reverse();
+  document.getElementById('ind-prec').innerHTML = prec.length
+    ? prec.map(p => `${p.date} ｜ ${p.pattern}(${p.side})`).join('<br>') : '検出履歴なし';
+  const preds = DATA.predictions.filter(p => p.name === name).reverse();
+  document.querySelector('#ind-preds tbody').innerHTML = preds.map(p =>
+    `<tr><td>${p.date}</td><td>${p.direction}</td><td>${p.strength}</td><td>${p.precursor}</td>` +
+    `<td>${badge(p.verdict5 || p.result)}</td><td>${badge(p.verdict10)}</td>` +
+    `<td style="text-align:left">${p.change || ''}</td></tr>`).join('') ||
+    '<tr><td colspan="7" style="text-align:left">予測履歴なし</td></tr>';
+}
+
+function patternKind(pattern) {
+  if (pattern.includes('下振れ') || pattern.includes('上振れ')) return 'MA25乖離';
+  if (pattern.includes('RSI')) return 'RSI買われすぎ';
+  if (pattern.includes('スクイーズ')) return 'BBスクイーズ';
+  return 'その他';
+}
+
+function renderPrecursors() {
+  const kinds = {};
+  for (const p of DATA.precursors) {
+    const k = patternKind(p.pattern);
+    kinds[k] = kinds[k] || {count: 0, hit: 0, miss: 0};
+    kinds[k].count++;
+    if (p.related_result === '的中') kinds[k].hit++;
+    if (p.related_result === '外れ') kinds[k].miss++;
+  }
+  document.querySelector('#prec-patterns tbody').innerHTML = Object.entries(kinds).map(([k, s]) => {
+    const j = s.hit + s.miss;
+    return `<tr><td>${k}</td><td>${s.count}</td><td>${s.hit}</td><td>${s.miss}</td><td>${j ? (100 * s.hit / j).toFixed(1) + '%(判定済み' + j + '件)' : '未検証'}</td></tr>`;
+  }).join('');
+  const draw = () => {
+    const side = document.getElementById('prec-side').value;
+    const rows = [...DATA.precursors].reverse().filter(p => !side || p.side === side);
+    document.querySelector('#prec-table tbody').innerHTML = rows.map(p =>
+      `<tr><td>${p.date}</td><td>${p.name}</td><td style="text-align:left">${p.pattern}</td><td>${p.side}</td>` +
+      `<td>${p.related_direction || '未収集'}</td><td>${p.related_result ? badge(p.related_result) : '<span class="badge b-none">未検証</span>'}</td>` +
+      `<td>${p.change5 == null ? '未収集' : p.change5 + '%'}</td></tr>`).join('');
+  };
+  document.getElementById('prec-side').onchange = draw;
+  draw();
+}
+
+function renderPredictions() {
+  const ind = document.getElementById('pred-ind');
+  ind.innerHTML = '<option value="">すべての指標</option>' + Object.keys(DATA.accuracy).sort().map(n => `<option>${n}</option>`).join('');
+  const draw = () => {
+    const f = ind.value, d = document.getElementById('pred-dir').value, r = document.getElementById('pred-res').value;
+    let rows = [...DATA.predictions].reverse();
+    if (f) rows = rows.filter(p => p.name === f);
+    if (d) rows = rows.filter(p => p.direction === d);
+    if (r === '未判定') rows = rows.filter(p => !p.result);
+    else if (r) rows = rows.filter(p => p.result === r);
+    document.querySelector('#pred-table tbody').innerHTML = rows.slice(0, 150).map(p =>
+      `<tr><td>${p.date}</td><td>${p.name}</td><td>${p.direction}</td><td>${p.strength}</td>` +
+      `<td style="text-align:left">${p.precursor}${p.precursor_detail && p.precursor_detail !== '—' ? ': ' + p.precursor_detail : ''}</td>` +
+      `<td>${badge(p.verdict5 || p.result)}</td><td>${badge(p.verdict10)}</td>` +
+      `<td style="text-align:left">${p.change || ''}</td><td>${p.pnl || ''}</td></tr>`).join('') ||
+      '<tr><td colspan="9" style="text-align:left">該当なし</td></tr>';
+    document.getElementById('pred-count').textContent = `該当 ${rows.length} 件(表示は最大150件)`;
+  };
+  ind.onchange = draw;
+  document.getElementById('pred-dir').onchange = draw;
+  document.getElementById('pred-res').onchange = draw;
+  draw();
+}
+
+function renderStats() {
+  const o = DATA.stats.overall;
+  document.getElementById('stats-overall').innerHTML =
+    `<div>全体の正答率(5営業日判定): <b>${o.rate == null ? '-' : o.rate + '%'}</b>` +
+    `(的中 ${o.hit} / 外れ ${o.miss} / 判定済み ${o.judged} 件)</div>` +
+    (o.wilson95 ? `<div>95%信頼区間(Wilson): ${o.wilson95.low}% 〜 ${o.wilson95.high}%(基準線 50%)</div>` : '') +
+    `<div>様子見 ${o.watch} 件は対象外、未判定 ${o.pending} 件は分母に含まない。集計期間: ${DATA.predictions[0]?.date || ''} 〜 ${DATA.predictions[DATA.predictions.length - 1]?.date || ''}</div>` +
+    (o.judged < 50 ? '<div class="note">判定済みサンプルがまだ少ないため、正答率は大きく変動し得ます。断定は避けてください。</div>' : '');
+  const rows = Object.entries(DATA.accuracy)
+    .map(([n, s]) => ({n, s, judged: s.hit + s.miss}))
+    .sort((a, b) => (b.s.rate ?? -1) - (a.s.rate ?? -1));
+  document.querySelector('#acc-table tbody').innerHTML = rows.map(({n, s, judged}) =>
+    `<tr><td>${n}</td><td>${s.hit}</td><td>${s.miss}</td><td>${judged}</td><td>${s.rate == null ? '判定済みなし' : s.rate + '%'}</td></tr>`).join('');
+  const g = DATA.stats;
+  const grp = [['上昇予測', g.by_direction['上昇']], ['下降予測', g.by_direction['下降']],
+               ['前兆あり', g.by_precursor['あり']], ['前兆なし', g.by_precursor['なし']]];
+  document.querySelector('#acc-groups tbody').innerHTML = grp.map(([k, s]) =>
+    `<tr><td>${k}</td><td>${s.hit}</td><td>${s.miss}</td><td>${s.judged}</td><td>${s.rate == null ? '-' : s.rate + '%'}</td></tr>`).join('');
+  const tl = g.timeline;
+  if (accChart) accChart.destroy();
+  accChart = new Chart(document.getElementById('acc-chart'), {
+    type: 'line',
+    data: {labels: tl.map(t => t.date), datasets: [
+      {label: '累積正答率%', data: tl.map(t => t.rate), borderColor: '#3b9fd9', pointRadius: 0, tension: .2},
+      {label: '基準線 50%', data: tl.map(() => 50), borderColor: '#d9a441', borderDash: [5, 5], pointRadius: 0}]},
+    options: {responsive: true, scales: {x: {ticks: {color: '#9aa3b2', maxTicksLimit: 8}, grid: {color: '#22262f'}},
+      y: {min: 0, max: 100, ticks: {color: '#9aa3b2'}, grid: {color: '#22262f'}}},
       plugins: {legend: {labels: {color: '#eee'}}}}
   });
-}
-
-function badge(result) {
-  if (result === '的中') return '<span class="badge b-hit">的中</span>';
-  if (result === '外れ') return '<span class="badge b-miss">外れ</span>';
-  if (result === '対象外') return '<span class="badge b-skip">対象外</span>';
-  return '<span class="badge b-none">未判定</span>';
-}
-
-function drawPreds() {
-  const f = document.getElementById('pred-filter').value;
-  const r = document.getElementById('pred-result').value;
-  let rows = [...(DATA.predictions || [])].reverse();
-  if (f) rows = rows.filter(p => p.name === f);
-  if (r === '未判定') rows = rows.filter(p => !p.result);
-  else if (r) rows = rows.filter(p => p.result === r);
-  document.querySelector('#preds tbody').innerHTML = rows.slice(0, 120).map(p =>
-    `<tr><td>${p.date}</td><td>${p.name}</td><td>${p.direction}</td><td>${p.strength}</td>` +
-    `<td>${p.precursor}</td><td>${badge(p.result)}</td>` +
-    `<td style="text-align:left">${p.change || ''}</td>` +
-    `<td style="text-align:left" class="small">${p.verdict || ''}</td></tr>`).join('') ||
-    '<tr><td colspan="8" style="text-align:left">該当なし</td></tr>';
-}
-
-function show() {
-  document.getElementById('gate').style.display = 'none';
-  document.getElementById('app').style.display = 'block';
-  document.getElementById('gen').textContent = '更新 ' + (DATA.generated_at || '').slice(0, 10);
-
-  const sel = document.getElementById('indicator');
-  sel.innerHTML = Object.keys(DATA.series).sort().map(n => `<option>${n}</option>`).join('');
-  sel.onchange = draw;
-  document.getElementById('metric').onchange = draw;
-
-  const dates = Object.keys(DATA.snapshots).sort();
-  const latestDate = dates[dates.length - 1];
-  const latest = DATA.snapshots[latestDate] || {};
-  document.getElementById('latest-date').textContent = latestDate || '';
-  const f = v => v == null ? '-' : v;
-  document.querySelector('#latest tbody').innerHTML = Object.keys(latest).sort().map(n => {
-    const m = latest[n], cls = m.chg1 == null ? '' : (m.chg1 >= 0 ? 'up' : 'down');
-    const mc = m.ma25dev == null ? '' : (m.ma25dev >= 0 ? 'up' : 'down');
-    return `<tr><td>${n}</td><td>${f(m.close)}</td><td class="${cls}">${f(m.chg1)}</td>` +
-      `<td class="${mc}">${f(m.ma25dev)}</td><td>${f(m.rsi)}</td><td>${f(m.bbpct)}</td></tr>`;
-  }).join('');
-
-  const acc = DATA.accuracy || {};
-  let th = 0, tm = 0;
-  const accRows = Object.keys(acc).sort().map(n => {
-    const s = acc[n]; th += s.hit; tm += s.miss;
-    const bar = s.rate == null ? '' : `<div class="ratebar"><i style="width:${s.rate}%"></i></div>`;
-    return {n, s, bar};
-  });
-  accRows.sort((a, b) => (b.s.rate ?? -1) - (a.s.rate ?? -1));
-  document.querySelector('#acc tbody').innerHTML = accRows.map(({n, s, bar}) =>
-    `<tr><td>${n}</td><td>${s.hit}</td><td>${s.miss}</td><td>${s.rate == null ? '-' : s.rate + '%'}</td><td>${bar}</td></tr>`).join('');
-  document.getElementById('st-rate').textContent = th + tm ? (100 * th / (th + tm)).toFixed(1) + '%' : '-';
-  document.getElementById('st-judged').textContent = `${th + tm}件（的中${th}）`;
-  document.getElementById('st-preds').textContent = (DATA.predictions || []).length + '件';
-
-  const prec = [...(DATA.precursors || [])].reverse();
-  const lastPrecDate = prec.length ? prec[0].date : null;
-  document.getElementById('st-prec').textContent = lastPrecDate
-    ? prec.filter(p => p.date === lastPrecDate).length + '件（' + lastPrecDate + '）' : '-';
-  document.getElementById('prec').innerHTML = prec.slice(0, 60)
-    .map(p => `${p.date} ｜ ${p.name} ｜ ${p.pattern}（${p.side}）`).join('<br>') || 'なし';
-
-  const pf = document.getElementById('pred-filter');
-  pf.innerHTML = '<option value="">すべての指標</option>' + Object.keys(acc).sort()
-    .map(n => `<option>${n}</option>`).join('');
-  pf.onchange = drawPreds;
-  document.getElementById('pred-result').onchange = drawPreds;
-  drawPreds();
-  draw();
 }
 
 document.getElementById('open').addEventListener('click', unlock);

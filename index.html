@@ -236,24 +236,33 @@ async function unlock() {
 }
 
 const F = v => v == null ? '-' : v;
+const signCls = v => v == null ? '' : v > 0 ? 'up' : v < 0 ? 'down' : '';
+const signClsStr = s => {
+  if (s == null) return '';
+  const n = parseFloat(String(s).replace(/,/g, '').replace(/−/g, '-').trim());
+  return Number.isNaN(n) ? '' : signCls(n);
+};
+const dirCls = w => (w === '上昇' || w === '上昇側' || w === '上振れ') ? 'up'
+  : (w === '下降' || w === '下降側' || w === '下振れ') ? 'down' : '';
+const signSpan = (v, text) => { const c = signCls(v); return c ? `<span class="${c}">${text}</span>` : text; };
+const signSpanStr = (s, text) => { const c = signClsStr(s); return c ? `<span class="${c}">${text}</span>` : text; };
 const badge = r => r === '的中' ? '<span class="badge b-hit">的中</span>'
   : r === '外れ' ? '<span class="badge b-miss">外れ</span>'
   : r === '対象外' ? '<span class="badge b-none">対象外</span>'
   : '<span class="badge b-none">未判定</span>';
-const dirHtml = d => d === '上昇' ? '<span class="up"><b>上昇</b></span>'
-  : d === '下降' ? '<span class="down"><b>下降</b></span>'
-  : d === '様子見' ? '<span style="color:var(--sub)">様子見</span>' : (d ?? '');
-const sideHtml = sd => sd === '上昇側' ? '<span class="up">上昇側</span>' : sd === '下降側' ? '<span class="down">下降側</span>' : (sd ?? '');
-const patHtml = (pat, sd) => sd === '上昇側' ? `<span class="up">${pat}</span>` : sd === '下降側' ? `<span class="down">${pat}</span>` : pat;
-const patText = t => t == null ? '' : String(t).replace(/上振れ/g, '<span class="up">上振れ</span>').replace(/下振れ/g, '<span class="down">下振れ</span>');
-const devHtml = v => v == null ? '-' : Math.abs(v) >= 5 ? `<span class="${v >= 0 ? 'up' : 'down'}"><b>${v}</b></span>` : v;
-const rsiHtml = v => v == null ? '-' : v >= 70 ? `<span class="up">${v}</span>` : v <= 30 ? `<span class="down">${v}</span>` : v;
-const bbHtml = v => v == null ? '-' : v <= 20 ? `<span class="warn-t">${v}</span>` : v;
-const chgHtml = t => { if (!t) return ''; const c = String(t).trim(); const cl = c.startsWith('+') ? 'up' : c.startsWith('-') ? 'down' : ''; return cl ? `<span class="${cl}">${t}</span>` : t; };
-const numChgHtml = v => v == null ? '' : `<span class="${v >= 0 ? 'up' : 'down'}">${v}%</span>`;
+const dirHtml = d => { const c = dirCls(d); return c ? `<span class="${c}"><b>${d}</b></span>`
+  : d === '様子見' ? '<span style="color:var(--sub)">様子見</span>' : (d ?? ''); };
+const sideHtml = sd => { const c = dirCls(sd); return c ? `<span class="${c}">${sd}</span>` : (sd ?? ''); };
+const patHtml = (pat, sd) => { const c = dirCls(sd); return c ? `<span class="${c}">${pat}</span>` : pat; };
+const patText = t => t == null ? '' : String(t).replace(/上振れ|下振れ/g, m => `<span class="${dirCls(m)}">${m}</span>`);
+const devHtml = v => v == null ? '-' : signSpan(v, v);
+const rsiHtml = v => v == null ? '-' : v;
+const bbHtml = v => v == null ? '-' : v;
+const chgHtml = t => { if (!t) return ''; return signSpanStr(t, t); };
+const numChgHtml = v => v == null ? '' : signSpan(v, v + '%');
 const strHtml = n => String(n) === '3' ? `<span class="hl">${n}</span>` : n;
 const precFlag = v => v === 'あり' ? '<span class="hl">あり</span>' : v;
-const rateHtml = r => r == null ? null : `<span class="${r >= 50 ? 'up' : 'down'}">${r}%</span>`;
+const rateHtml = r => r == null ? null : r + '%';
 const catOf = n => { for (const [c, ns] of Object.entries(DATA.categories)) if (ns.includes(n)) return c; return ''; };
 const snapDates = () => Object.keys(DATA.snapshots).sort();
 const latestSnap = () => { const d = snapDates(); return {date: d[d.length - 1], data: DATA.snapshots[d[d.length - 1]] || {}}; };
@@ -280,7 +289,7 @@ function renderOverview() {
   const {date, data} = latestSnap();
   let up = 0, down = 0;
   for (const m of Object.values(data)) { if (m.chg1 > 0) up++; else if (m.chg1 < 0) down++; }
-  document.getElementById('k-updown').innerHTML = `<span class="up">${up}</span> / <span class="down">${down}</span>`;
+  document.getElementById('k-updown').innerHTML = `${signSpan(up, up)} / ${signSpan(down, down)}`;
   document.getElementById('k-updown-n').textContent = `${date} 時点、取得できた ${Object.keys(data).length} 指標中`;
   const prec = [...DATA.precursors].reverse();
   const lp = prec.length ? prec[0].date : null;
@@ -298,12 +307,11 @@ function renderOverview() {
     .map(([n, m]) => ({n, m, score: Math.abs(m.chg1 || 0) + Math.abs(m.ma25dev || 0) / 2}))
     .sort((a, b) => b.score - a.score).slice(0, 5);
   document.getElementById('focus').innerHTML = focus.map(({n, m}) => {
-    const cls = m.chg1 >= 0 ? 'up' : 'down';
     const state = [];
-    if (m.ma25dev != null && Math.abs(m.ma25dev) >= 5) state.push(`MA25乖離 <span class="${m.ma25dev >= 0 ? 'up' : 'down'}">${m.ma25dev}%</span>`);
-    if (m.rsi != null && m.rsi >= 70) state.push(`RSI <span class="up">${m.rsi}</span>(買われすぎ圏)`);
-    if (m.bbpct != null && m.bbpct <= 20) state.push(`BB幅pct <span class="warn-t">${m.bbpct}</span>(スクイーズ圏)`);
-    return `<div>${n}: 前日比 <span class="${cls}">${F(m.chg1)}%</span>` +
+    if (m.ma25dev != null && Math.abs(m.ma25dev) >= 5) state.push(`MA25乖離 ${signSpan(m.ma25dev, m.ma25dev + '%')}`);
+    if (m.rsi != null && m.rsi >= 70) state.push(`RSI ${m.rsi}(買われすぎ圏)`);
+    if (m.bbpct != null && m.bbpct <= 20) state.push(`BB幅pct ${m.bbpct}(スクイーズ圏)`);
+    return `<div>${n}: 前日比 ${signSpan(m.chg1, F(m.chg1) + '%')}` +
       (state.length ? ' / ' + state.join(' / ') : ' / 際立った兆候なし') + '</div>';
   }).join('');
 
@@ -316,11 +324,11 @@ function renderOverview() {
     .map(p => `<tr><td>${p.date}</td><td>${p.name}</td><td>${dirHtml(p.direction)}</td><td>${strHtml(p.strength)}</td><td>${precFlag(p.precursor)}</td><td style="text-align:left">${p.value}</td></tr>`).join('');
 
   document.querySelector('#ov-latest tbody').innerHTML = Object.keys(data).sort().map(n => {
-    const m = data[n], cls = m.chg1 == null ? '' : (m.chg1 >= 0 ? 'up' : 'down');
+    const m = data[n], cls = signCls(m.chg1);
     const state = [];
-    if (m.ma25dev != null && Math.abs(m.ma25dev) >= 5) state.push(`<span class="${m.ma25dev >= 0 ? 'up' : 'down'}">乖離大</span>`);
-    if (m.rsi != null && m.rsi >= 70) state.push('<span class="up">RSI高</span>');
-    if (m.bbpct != null && m.bbpct <= 20) state.push('<span class="warn-t">スクイーズ</span>');
+    if (m.ma25dev != null && Math.abs(m.ma25dev) >= 5) state.push(`<span class="${signCls(m.ma25dev)}">乖離大</span>`);
+    if (m.rsi != null && m.rsi >= 70) state.push('RSI高');
+    if (m.bbpct != null && m.bbpct <= 20) state.push('スクイーズ');
     return `<tr><td>${n}</td><td>${catOf(n)}</td><td>${F(m.close)}</td><td class="${cls}">${F(m.chg1)}</td><td>${devHtml(m.ma25dev)}</td><td>${rsiHtml(m.rsi)}</td><td style="text-align:left">${state.join('・') || '-'}</td></tr>`;
   }).join('');
 }
@@ -350,10 +358,12 @@ function drawIndicator() {
   const m = data[name] || {};
   const acc = DATA.accuracy[name] || {hit: 0, miss: 0, rate: null};
   const judged = (acc.hit || 0) + (acc.miss || 0);
+  const chgTxt = m.chg1 == null ? '-' : signSpan(m.chg1, m.chg1 + '%');
+  const devTxt = m.ma25dev == null ? '-%' : signSpan(m.ma25dev, m.ma25dev + '%');
   document.getElementById('ind-kpis').innerHTML = [
     ['分類', catOf(name) || '未分類', ''],
-    ['現在値(最新スナップショット)', F(m.close), `前日比 ${F(m.chg1)}%`],
-    ['MA25乖離 / RSI / BB幅pct', `${F(m.ma25dev)}% / ${F(m.rsi)} / ${F(m.bbpct)}`, ''],
+    ['現在値(最新スナップショット)', F(m.close), `前日比 ${chgTxt}`],
+    ['MA25乖離 / RSI / BB幅pct', `${devTxt} / ${F(m.rsi)} / ${F(m.bbpct)}`, ''],
     ['この指標の正答率', acc.rate == null ? '判定済みなし' : rateHtml(acc.rate), `的中${acc.hit}・外れ${acc.miss}(判定済み${judged}件)`],
   ].map(([k, v, n]) => `<div class="kpi"><div class="k">${k}</div><div class="v" style="font-size:17px">${v}</div><div class="n">${n}</div></div>`).join('');
 
@@ -412,7 +422,7 @@ function renderPrecursors() {
       const dues = DATA.precursors.filter(p => patternKind(p.pattern) === k && p.verify_due).map(p => p.verify_due).sort();
       if (dues.length) rate = `未検証(結果は ${dues[0]} 頃から順次)`;
     }
-    return `<tr><td>${k}</td><td>${s.count}</td><td>${s.hit}</td><td>${s.miss}</td><td>${j ? `<span class="${s.hit >= s.miss ? 'up' : 'down'}">${rate}</span>` : rate}</td></tr>`;
+    return `<tr><td>${k}</td><td>${s.count}</td><td>${s.hit}</td><td>${s.miss}</td><td>${rate}</td></tr>`;
   }).join('');
   const draw = () => {
     const side = document.getElementById('prec-side').value;
@@ -497,7 +507,7 @@ function renderStats() {
 }
 
 document.getElementById('open').addEventListener('click', unlock);
-const yenHtml = v => v == null ? '-' : `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${v.toLocaleString()}円</span>`;
+const yenHtml = v => v == null ? '-' : signSpan(v, (v > 0 ? '+' : '') + v.toLocaleString() + '円');
 
 function renderLab() {
   const lab = DATA.lab || {generations: [], critics: [], tries: [], winner: null};

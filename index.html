@@ -7,11 +7,13 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
 <style>
+/* 色・見た目の正本は ../DESIGN.md。この :root はその転記（値を変える時は DESIGN.md を先に直す） */
 :root{--bg:#0f1115;--card:#171a21;--line:#2a2e38;--txt:#e8eaee;--sub:#9aa3b2;
---accent:#3b9fd9;--up:#e5534b;--down:#4a90d9;--warn:#d9a441}
+--accent:#3b9fd9;--up:#e5534b;--down:#4a90d9;--warn:#d9a441;
+--field:#22262f;--ink-soft:#c9ced8;--on-accent:#fff}
 *{box-sizing:border-box}
 body{font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:var(--bg);color:var(--txt);margin:0;font-size:14px;line-height:1.6}
-header{position:sticky;top:0;background:#0f1115;padding:10px 16px;border-bottom:1px solid var(--line);z-index:20;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+header{position:sticky;top:0;background:var(--bg);padding:10px 16px;border-bottom:1px solid var(--line);z-index:20;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 header h1{font-size:17px;margin:0}
 header .meta{font-size:12px;color:var(--sub)}
 main{max-width:1020px;margin:0 auto;padding:14px 16px 40px}
@@ -20,8 +22,8 @@ main{max-width:1020px;margin:0 auto;padding:14px 16px 40px}
 .tabs button.on{color:var(--txt);border-bottom-color:var(--accent);font-weight:bold}
 section.tab{display:none} section.tab.on{display:block}
 #gate{max-width:360px;margin:15vh auto;text-align:center;padding:0 16px}
-#gate input{width:100%;padding:12px;font-size:16px;border-radius:6px;border:1px solid #555;background:#222;color:#eee}
-#gate button{margin-top:12px;width:100%;padding:12px;font-size:16px;border:0;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer}
+#gate input{width:100%;padding:12px;font-size:16px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--txt)}
+#gate button{margin-top:12px;width:100%;padding:12px;font-size:16px;border:0;border-radius:6px;background:var(--accent);color:var(--on-accent);cursor:pointer}
 #err{color:var(--up);min-height:1.2em}
 h2{font-size:15px;margin:20px 0 8px;padding-left:8px;border-left:3px solid var(--accent)}
 h2:first-child{margin-top:4px}
@@ -46,15 +48,15 @@ td:first-child,th:first-child{text-align:left}
 .b-hit{color:var(--up);border-color:var(--up)}
 .b-miss{color:var(--down);border-color:var(--down)}
 .b-none{color:var(--sub)}
-select,input[type=text]{background:#22262f;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px;font-size:14px;margin:0 6px 8px 0;max-width:100%}
+select,input[type=text]{background:var(--field);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px;font-size:14px;margin:0 6px 8px 0;max-width:100%}
 canvas{max-height:330px}
 .small{font-size:12px;color:var(--sub)}
 .note{font-size:12px;color:var(--sub);border-left:3px solid var(--warn);padding:4px 10px;margin:10px 0}
 details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;background:var(--card)}
 summary{cursor:pointer;font-size:14px}
-details p{font-size:13px;color:#c9ced8}
+details p{font-size:13px;color:var(--ink-soft)}
 .flow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;margin:8px 0}
-.flow b{background:#22262f;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-weight:normal}
+.flow b{background:var(--field);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-weight:normal}
 .flow span{color:var(--sub)}
 .cat{font-size:12px;color:var(--sub);margin:10px 0 2px}
 a{color:var(--accent)}
@@ -184,6 +186,9 @@ a{color:var(--accent)}
 <script>
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 let DATA = null, indChart = null, accChart = null;
+// 色の正本は ../DESIGN.md。この定数はその転記（値を変える時は DESIGN.md を先に直す）
+const C = {accent:'#3b9fd9', accentFill:'rgba(59,159,217,.12)', sub:'#9aa3b2', grid:'#22262f',
+  legend:'#e8eaee', upLine:'rgba(229,83,75,.7)', downLine:'rgba(74,144,217,.7)', warn:'#d9a441'};
 
 async function unlock() {
   const pw = document.getElementById('pw').value;
@@ -317,19 +322,19 @@ function drawIndicator() {
   if (metric === 'close') {
     DATA.precursors.filter(p => p.name === name).forEach((p, i) => {
       ann['p' + i] = {type: 'line', xMin: p.date, xMax: p.date,
-        borderColor: p.side === '上昇側' ? 'rgba(229,83,75,.7)' : 'rgba(74,144,217,.7)',
+        borderColor: p.side === '上昇側' ? C.upLine : C.downLine,
         borderWidth: 1, label: {display: false}};
     });
   }
   if (indChart) indChart.destroy();
   indChart = new Chart(document.getElementById('ind-chart'), {
     type: 'line',
-    data: {labels, datasets: [{label: name + ' ' + metric, data: values, borderColor: '#3b9fd9',
-      backgroundColor: 'rgba(59,159,217,.12)', fill: true, pointRadius: 0, tension: .2, spanGaps: true}]},
+    data: {labels, datasets: [{label: name + ' ' + metric, data: values, borderColor: C.accent,
+      backgroundColor: C.accentFill, fill: true, pointRadius: 0, tension: .2, spanGaps: true}]},
     options: {responsive: true, interaction: {mode: 'index', intersect: false},
-      scales: {x: {ticks: {color: '#9aa3b2', maxTicksLimit: 8}, grid: {color: '#22262f'}},
-        y: {ticks: {color: '#9aa3b2'}, grid: {color: '#22262f'}, title: {display: true, text: metric === 'close' ? '終値' : metric, color: '#9aa3b2'}}},
-      plugins: {legend: {labels: {color: '#eee'}}, annotation: {annotations: ann}}}
+      scales: {x: {ticks: {color: C.sub, maxTicksLimit: 8}, grid: {color: C.grid}},
+        y: {ticks: {color: C.sub}, grid: {color: C.grid}, title: {display: true, text: metric === 'close' ? '終値' : metric, color: C.sub}}},
+      plugins: {legend: {labels: {color: C.legend}}, annotation: {annotations: ann}}}
   });
 
   const prec = DATA.precursors.filter(p => p.name === name).reverse();
@@ -443,11 +448,11 @@ function renderStats() {
   accChart = new Chart(document.getElementById('acc-chart'), {
     type: 'line',
     data: {labels: tl.map(t => t.date), datasets: [
-      {label: '累積正答率%', data: tl.map(t => t.rate), borderColor: '#3b9fd9', pointRadius: 0, tension: .2},
-      {label: '基準線 50%', data: tl.map(() => 50), borderColor: '#d9a441', borderDash: [5, 5], pointRadius: 0}]},
-    options: {responsive: true, scales: {x: {ticks: {color: '#9aa3b2', maxTicksLimit: 8}, grid: {color: '#22262f'}},
-      y: {min: 0, max: 100, ticks: {color: '#9aa3b2'}, grid: {color: '#22262f'}}},
-      plugins: {legend: {labels: {color: '#eee'}}}}
+      {label: '累積正答率%', data: tl.map(t => t.rate), borderColor: C.accent, pointRadius: 0, tension: .2},
+      {label: '基準線 50%', data: tl.map(() => 50), borderColor: C.warn, borderDash: [5, 5], pointRadius: 0}]},
+    options: {responsive: true, scales: {x: {ticks: {color: C.sub, maxTicksLimit: 8}, grid: {color: C.grid}},
+      y: {min: 0, max: 100, ticks: {color: C.sub}, grid: {color: C.grid}}},
+      plugins: {legend: {labels: {color: C.legend}}}}
   });
 }
 

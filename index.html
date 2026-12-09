@@ -185,15 +185,15 @@ a{color:var(--accent)}
   <section class="tab" id="tab-lab">
     <p class="small">STRATEGY LAB — デイトレ売買ルールの検証記録です。候補を試して、物差し（コスト込み純損益）で良ければ残し、悪ければ捨てる keep/revert ループで回しています。すべてペーパー検証で、実際の発注はしていません。</p>
     <div class="kpis">
-      <div class="kpi"><div class="k">探索TRY(第4・第5世代)</div><div class="v" id="lab-tries">-</div><div class="n">入口ファミリー×出口×ステートの組合せ</div></div>
+      <div class="kpi"><div class="k">探索TRY(第4・第5・第6世代)</div><div class="v" id="lab-tries">-</div><div class="n">入口ファミリー×出口×ステートの組合せ</div></div>
       <div class="kpi"><div class="k">KEEP(採用候補)</div><div class="v" id="lab-keep">-</div><div class="n">プラス、かつ取引30回・10営業日以上</div></div>
       <div class="kpi"><div class="k">検証した世代</div><div class="v" id="lab-gens-n">-</div><div class="n">日足ルール探索を含む</div></div>
-      <div class="kpi"><div class="k">対象銘柄</div><div class="v" style="font-size:15px">NVDA・TSM・ASML<br>東京エレクトロン・アドバンテスト</div><div class="n">予測24指標のうち個別株5銘柄、5分足60日</div></div>
+      <div class="kpi"><div class="k">対象銘柄</div><div class="v" style="font-size:15px">NVDA・TSM・ASML<br>東京エレクトロン・アドバンテスト</div><div class="n">予測24指標のうち個別株5銘柄。第1〜第5世代は5分足60日、第6世代は1時間足・約2年</div></div>
     </div>
     <div class="note">現在の結論: 期間の後半でも崩れない勝ち方は、まだ見つかっていません。下の「最良構成」も後半はマイナスです。</div>
     <h2>戦略ミューテーション(TRYごとの純損益)</h2>
     <div class="card"><canvas id="lab-scatter"></canvas>
-    <p class="small">第4世代の全TRYです。横軸=試行番号、縦軸=コスト込み純損益(円)。0の線より上が1つだけです。</p></div>
+    <p class="small">第4〜第6世代の全TRYです。横軸=試行番号、縦軸=コスト込み純損益(円)。0の線より上は6つ(第4世代2つ+第6世代4つ)です。第4世代の+28円は誤差の範囲で、第6世代の4つはコストストレス/期間後半の関門を通過していません。</p></div>
     <h2>最良構成の累積損益</h2>
     <div class="card"><canvas id="lab-winner"></canvas>
     <p class="small" id="lab-winner-note"></p></div>
@@ -201,7 +201,7 @@ a{color:var(--accent)}
     <div id="lab-gens"></div>
     <h2>CRITIC KILLS(落とす基準)</h2>
     <div class="card" id="lab-critics"></div>
-    <h2>KEPT / KILLED ログ(第4・第5世代)</h2>
+    <h2>KEPT / KILLED ログ(第4・第5・第6世代)</h2>
     <div class="card tbl"><table id="lab-table"><thead><tr>
       <th>TRY</th><th>構成</th><th>取引</th><th>日数</th><th>純損益</th><th>判定</th>
     </tr></thead><tbody></tbody></table></div>
@@ -544,7 +544,8 @@ function renderLab() {
     });
     document.getElementById('lab-winner-note').innerHTML =
       `${w.label} — ${w.trades}回、勝率 ${w.win_rate}%、PF ${w.pf}、純損益 ${yenHtml(w.net)}。` +
-      `ただし期間の前半 ${yenHtml(w.half1)} / 後半 ${yenHtml(w.half2)} で、後半はマイナスです。`;
+      `ただし期間の前半 ${yenHtml(w.half1)} / 後半 ${yenHtml(w.half2)} で、後半はマイナスです。` +
+      (w.stress != null ? `コストストレス(滑り2倍)では ${yenHtml(w.stress)} になり、関門を通らないため不採用です。` : '');
   }
 
   document.getElementById('lab-gens').innerHTML = (lab.generations || []).map(g =>
